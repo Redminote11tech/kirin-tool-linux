@@ -24,12 +24,12 @@
     "sha256": "8702bd244d6d23ee76aa50ad054bdd84a92753995879dc2972cbe7ca24bfd551"
   },
   "Services/VcomFlasher.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + verified Linux option COM1 port-open DTR/RTS adaptation; packet protocol unchanged + candidate modal prompt ownership and Linux tty reopen after instructed cable replug",
-    "sha256": "cdaad87115599a94fd28429b3b107878e98184ec6c4e40ba1a53d6605c320194"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + verified Linux option COM1 port-open DTR/RTS adaptation; packet protocol unchanged + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + reviewed diagnostics-only VCOM logging; packet protocol and port settings unchanged",
+    "sha256": "0bfe6e490b397a21db5b4916d5ead2eaba8b86992d445bf71e6352cebc091ac9"
   },
   "Services/FirmwareUnlocker.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + candidate modal prompt ownership and Linux tty reopen after instructed cable replug",
-    "sha256": "e43e714a9537b2e87d4cf8ec8d20a4c63b7614466bcbd442563bb44be3be1ed5"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + reviewed diagnostics-only VCOM stage/error logging; loader sequence unchanged",
+    "sha256": "a6dd37f7093fed393f3de37a36ea34570d3845dcf824dbebf4a8d1e1a3a750c3"
   },
   "Services/USBUpdate/UsbDownloadService.cs": {
     "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed Linux DBAdapter ff/13/23 discovery adaptation (Huawei hw_cdcacm.inf; no transport changes) + candidate5 transport abstraction; protocol checked against candidate4 + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged",

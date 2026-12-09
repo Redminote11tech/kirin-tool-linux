@@ -20,6 +20,7 @@
 
 using Kirin_Tool.Models;
 using Kirin_Tool.Security;
+using Kirin_Tool.Utils;
 using Org.BouncyCastle.Crypto;
 using System;
 using System.Collections.Generic;
@@ -72,10 +73,12 @@ namespace Kirin_Tool.Services
 
                 using (var flasher = new VcomFlasher())
                 {
+                    ProcessRunner.WriteDiagnostic("VCOM", $"UnlockFastboot started: cpu={cpu}, useFastFlashLoader={useFastFlashLoader}.");
                     overallProgress.Report("Attempting to connect to device in VCOM mode...");
                     flasher.Connect();
                     overallProgress.Report("Device connected successfully! Sending handshake...");
                     await flasher.SendStartFrame();
+                    ProcessRunner.WriteDiagnostic("VCOM", "Start frame sent.");
                     overallProgress.Report("Handshake sent. Starting flash process...");
 
                     foreach (var loaderInfo in CpuAddresses[cpu])
@@ -109,10 +112,12 @@ namespace Kirin_Tool.Services
                             if (fp.total > 0) currentItem.ProgressValue = ((double)fp.sent / fp.total) * 100;
                         });
 
+                        ProcessRunner.WriteDiagnostic("VCOM", $"Uploading {loaderInfo.Name} ({decryptedData.Length} bytes) to 0x{loaderInfo.Address:X} (pwn={loaderInfo.PwnFlag}).");
                         await flasher.UploadData(decryptedData, loaderInfo.Address, (loaderInfo.PwnFlag, cpu), fileProgress);
 
                         currentItem.ProgressValue = 100;
                         currentItem.StatusText = "Done";
+                        ProcessRunner.WriteDiagnostic("VCOM", $"Finished uploading {loaderInfo.Name}.");
                         overallProgress.Report($"Finished uploading {loaderInfo.Name}.");
 
                         if ((cpu == "hisi980" || cpu == "hisi810" || cpu == "hisi820" || cpu == "hisi985" || cpu == "hisi990") && loaderInfo.Name == "null")
@@ -148,11 +153,13 @@ namespace Kirin_Tool.Services
                     }
                 }
 
+                ProcessRunner.WriteDiagnostic("VCOM", $"UnlockFastboot completed successfully for {cpu}.");
                 overallProgress.Report("Unlock process completed successfully!");
                 return new UnlockResult { IsSuccess = true, Message = "Unlocked fastboot should be loaded now." };
             }
             catch (Exception ex)
             {
+                ProcessRunner.WriteDiagnostic("VCOM", $"UnlockFastboot failed for {cpu}: {ex}");
                 overallProgress.Report($"Error: {ex.Message}");
                 return new UnlockResult { IsSuccess = false, Message = $"An error occurred: {ex.Message}" };
             }

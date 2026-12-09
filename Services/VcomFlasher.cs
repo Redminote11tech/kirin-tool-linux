@@ -42,6 +42,7 @@ namespace Kirin_Tool.Services
             string portName = FindIdtDevicePort();
             if (portName == null)
             {
+                ProcessRunner.WriteDiagnostic("VCOM", "Connect: no 12d1:3609 (HUAWEI USB COM 1.0) port found.");
                 throw new IOException("No device in VCOM mode (HUAWEI USB COM 1.0) was found.");
             }
 
@@ -51,6 +52,7 @@ namespace Kirin_Tool.Services
             // Keep Windows and other drivers on their original settings.
             bool bulkOnly = OperatingSystem.IsLinux() &&
                 LinuxSerialPortFinder.IsPortUsingDriver(portName, "option");
+            ProcessRunner.WriteDiagnostic("VCOM", $"Connect: opening {portName} (bulkOnly={bulkOnly}, dtr={!bulkOnly}, handshake={(bulkOnly ? "None" : "RequestToSend")}).");
             _serialPort = new SerialPort(portName, 115200)
             {
                 Handshake = bulkOnly ? Handshake.None : Handshake.RequestToSend,
@@ -61,6 +63,7 @@ namespace Kirin_Tool.Services
                 WriteTimeout = 10000
             };
             _serialPort.Open();
+            ProcessRunner.WriteDiagnostic("VCOM", $"Connect: opened {portName} successfully.");
         }
 
         public async Task ReconnectAfterCableAsync()
@@ -78,6 +81,7 @@ namespace Kirin_Tool.Services
                 }
                 await Task.Delay(250);
             }
+            ProcessRunner.WriteDiagnostic("VCOM", "ReconnectAfterCableAsync: COM 1.0 did not reappear within 15s.");
             throw new IOException("COM 1.0 did not reappear after reconnecting the cable. No next-stage loader was sent.");
         }
 
