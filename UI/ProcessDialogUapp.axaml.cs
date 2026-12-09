@@ -255,6 +255,10 @@ namespace Kirin_Tool.UI
         {
             Dispatcher.UIThread.Post(() =>
             {
+                foreach (var existing in PartitionItems)
+                {
+                    existing.StopTracking();
+                }
                 PartitionItems.Clear();
                 foreach (var (partition, source) in newPartitions)
                 {
@@ -388,7 +392,7 @@ namespace Kirin_Tool.UI
         {
             try
             {
-                _cancellationTokenSource?.Cancel();
+                try { _cancellationTokenSource?.Cancel(); } catch (ObjectDisposedException) { }
                 CanCancel = false;
                 CurrentOperationText = "Cancelling operation and cleaning up...";
 
@@ -414,7 +418,7 @@ namespace Kirin_Tool.UI
         {
             try
             {
-                RequestClose?.Invoke(this, EventArgs.Empty);
+                try { RequestClose?.Invoke(this, EventArgs.Empty); } catch { }
 
                 if (this.IsLoaded)
                 {

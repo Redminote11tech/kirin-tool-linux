@@ -75,7 +75,7 @@ namespace Kirin_Tool.Services
 
             for (int offset = 0; offset < modifiedData.Length; offset += BlockSize)
             {
-                if (offset + 16 > modifiedData.Length) break;
+                if (offset + BlockSize > modifiedData.Length) break;
                 if (!modifiedData.Skip(offset).Take(8).SequenceEqual(MagicBytes)) continue;
 
                 int entryVersion = System.BitConverter.ToInt32(modifiedData, offset + 8);
@@ -96,6 +96,9 @@ namespace Kirin_Tool.Services
         {
             var newBytes = Encoding.UTF8.GetBytes(newString);
             int newLen = newBytes.Length;
+            int maxPayloadSize = BlockSize - DataPayloadOffsetInBlock;
+            if (newLen > maxPayloadSize)
+                throw new System.ArgumentException($"OEMINFO entry value exceeds maximum payload length of {maxPayloadSize} bytes.", nameof(newString));
 
             System.Buffer.BlockCopy(System.BitConverter.GetBytes(newLen), 0, data, blockOffset + 20, 4);
 
@@ -103,7 +106,6 @@ namespace Kirin_Tool.Services
             System.Buffer.BlockCopy(newBytes, 0, data, dataStartOffset, newLen);
 
             int paddingStart = dataStartOffset + newLen;
-            int maxPayloadSize = BlockSize - DataPayloadOffsetInBlock;
             for (int i = paddingStart; i < blockOffset + DataPayloadOffsetInBlock + maxPayloadSize; i++)
             {
                 data[i] = 0xFF;

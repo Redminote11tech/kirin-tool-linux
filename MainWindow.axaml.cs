@@ -146,15 +146,16 @@ namespace Kirin_Tool
             _oemInfoService = new OemInfoService(_fastbootClient);
             _fastbootFlasherService = new FastbootFlasherService(_xmlFastbootClient);
 
+            string dloadDir = ResolveWritableDloadDirectory();
             _usbUpdateFlasherService = new USBUpdateFlasherService(
                 msg => ProcessRunner.WriteDiagnostic("USB Update", msg),
-                "dload", 
-                async (title, message) => await ShowGlobalInteractionPromptAsync($"{title}: {message}")
+                dloadDir,
+                async (title, message) => await ShowGlobalInteractionPromptAsync($"{title}: {message}", _activeUsbUpdateDialog)
             );
 
             _swTpService = new SoftwareTestpointService(
                 msg => ProcessRunner.WriteDiagnostic("Software Testpoint", msg),
-                "dload",
+                dloadDir,
                 _fastbootClient,
                 async (title, message) => await ShowGlobalInteractionPromptAsync($"{title}: {message}")
             );
@@ -214,6 +215,30 @@ namespace Kirin_Tool
             UsbUpdateFile.PropertyChanged += FullOtaFile_PropertyChanged;
         }
 
+        private Window? _activeUsbUpdateDialog;
+
+        private static string ResolveWritableDloadDirectory()
+        {
+            string local = Path.GetFullPath("dload");
+            try
+            {
+                string parent = Path.GetDirectoryName(local) ?? Environment.CurrentDirectory;
+                string probe = Path.Combine(parent, $".kirintool_write_probe_{Guid.NewGuid():N}");
+                using (File.Create(probe)) { }
+                File.Delete(probe);
+                return "dload";
+            }
+            catch
+            {
+                string xdgState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+                if (string.IsNullOrWhiteSpace(xdgState))
+                {
+                    xdgState = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
+                }
+                return Path.Combine(xdgState, "Kirin-Tool", "dload");
+            }
+        }
+
         private void RefreshAllPartitionSelections()
         {
             var files = new[] { BasePtableFile, BaseUpdateFile, CustPtableFile, CustUpdateFile, PreloadPtableFile, PreloadUpdateFile, SwTpUpdateFile, UsbUpdateFile };
@@ -221,9 +246,16 @@ namespace Kirin_Tool
             {
                 if (file.HasFile && File.Exists(file.FilePath))
                 {
-                    using (var updateApp = new UpdateApp(file.FilePath, IsUsbUpdateSelected))
+                    try
                     {
-                        file.AvailablePartitions = new List<PartitionInfo>(updateApp.Partitions);
+                        using (var updateApp = new UpdateApp(file.FilePath, IsUsbUpdateSelected))
+                        {
+                            file.AvailablePartitions = new List<PartitionInfo>(updateApp.Partitions);
+                        }
+                    }
+                    catch
+                    {
+                        file.AvailablePartitions = new List<PartitionInfo>();
                     }
                 }
 
@@ -396,12 +428,13 @@ namespace Kirin_Tool
             progressDialog.RequestClose += (s, e) =>
             {
                 dialogClosed = true;
-                cancellationTokenSource.Cancel();
+                try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
             };
 
+            Task? dialogTask = null;
             try
             {
-                var dialogTask = _dialogService.ShowDialog(progressDialog);
+                dialogTask = _dialogService.ShowDialog(progressDialog);
 
                 var dumpResult = await Task.Run(async () =>
                 {
@@ -426,23 +459,6 @@ namespace Kirin_Tool
                         progressDialog.CurrentOperationText = $"Dumping completed with errors.";
                     });
                 }
-
-                while (!dialogClosed)
-                {
-                    await Task.Delay(100);
-                    if (dialogTask.IsCompleted) break;
-                }
-
-                if (dialogClosed)
-                {
-                    cancellationTokenSource.Cancel();
-                }
-
-                try
-                {
-                    await Task.WhenAny(dialogTask, Task.Delay(1000));
-                }
-                catch (OperationCanceledException) { }
             }
             catch (OperationCanceledException)
             {
@@ -451,6 +467,28 @@ namespace Kirin_Tool
             catch (Exception ex)
             {
                 progressDialog.SetOverallComplete(false, $"Dump failed: {ex.Message}");
+            }
+            finally
+            {
+                if (dialogTask != null)
+                {
+                    while (!dialogClosed)
+                    {
+                        await Task.Delay(100);
+                        if (dialogTask.IsCompleted) break;
+                    }
+
+                    if (dialogClosed)
+                    {
+                        try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
+                    }
+
+                    try
+                    {
+                        await Task.WhenAny(dialogTask, Task.Delay(1000));
+                    }
+                    catch (OperationCanceledException) { }
+                }
             }
         }
 
@@ -547,12 +585,13 @@ namespace Kirin_Tool
             progressDialog.RequestClose += (s, e) =>
             {
                 dialogClosed = true;
-                cancellationTokenSource.Cancel();
+                try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
             };
 
+            Task? dialogTask = null;
             try
             {
-                var dialogTask = _dialogService.ShowDialog(progressDialog);
+                dialogTask = _dialogService.ShowDialog(progressDialog);
 
                 var flashResult = await Task.Run(async () =>
                 {
@@ -560,23 +599,6 @@ namespace Kirin_Tool
                 }, cancellationTokenSource.Token);
 
                 progressDialog.SetOverallComplete(flashResult.IsSuccess, flashResult.Message);
-
-                while (!dialogClosed)
-                {
-                    await Task.Delay(100);
-                    if (dialogTask.IsCompleted) break;
-                }
-
-                if (dialogClosed)
-                {
-                    cancellationTokenSource.Cancel();
-                }
-
-                try
-                {
-                    await Task.WhenAny(dialogTask, Task.Delay(1000));
-                }
-                catch (OperationCanceledException) { }
             }
             catch (OperationCanceledException)
             {
@@ -585,6 +607,28 @@ namespace Kirin_Tool
             catch (Exception ex)
             {
                 progressDialog.SetOverallComplete(false, $"Flash failed: {ex.Message}");
+            }
+            finally
+            {
+                if (dialogTask != null)
+                {
+                    while (!dialogClosed)
+                    {
+                        await Task.Delay(100);
+                        if (dialogTask.IsCompleted) break;
+                    }
+
+                    if (dialogClosed)
+                    {
+                        try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
+                    }
+
+                    try
+                    {
+                        await Task.WhenAny(dialogTask, Task.Delay(1000));
+                    }
+                    catch (OperationCanceledException) { }
+                }
             }
         }
 
@@ -935,9 +979,10 @@ namespace Kirin_Tool
             flashDialog.RequestClose += (s, e) =>
             {
                 dialogClosed = true;
-                cancellationTokenSource.Cancel();
+                try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
             };
 
+            _activeUsbUpdateDialog = flashDialog;
             var flashDialogTask = _dialogService.ShowDialog(flashDialog);
 
             try
@@ -993,6 +1038,7 @@ namespace Kirin_Tool
             }
             finally
             {
+                _activeUsbUpdateDialog = null;
                 _usbUpdateFlasherService.OnExtractionStarted = null;
                 _usbUpdateFlasherService.OnExtractionProgress = null;
                 _usbUpdateFlasherService.OnPartitionsDiscovered = null;
@@ -1094,12 +1140,13 @@ namespace Kirin_Tool
             flashDialog.RequestClose += (s, e) =>
             {
                 dialogClosed = true;
-                cancellationTokenSource.Cancel();
+                try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
             };
 
+            Task? flashDialogTask = null;
             try
             {
-                var flashDialogTask = _dialogService.ShowDialog(flashDialog);
+                flashDialogTask = _dialogService.ShowDialog(flashDialog);
 
                 var flashResult = await Task.Run(async () =>
                 {
@@ -1107,23 +1154,6 @@ namespace Kirin_Tool
                 }, cancellationTokenSource.Token);
 
                 flashDialog.SetOverallComplete(flashResult.IsSuccess, flashResult.Message);
-
-                while (!dialogClosed)
-                {
-                    await Task.Delay(100);
-                    if (flashDialogTask.IsCompleted) break;
-                }
-
-                if (dialogClosed)
-                {
-                    cancellationTokenSource.Cancel();
-                }
-
-                try
-                {
-                    await Task.WhenAny(flashDialogTask, Task.Delay(1000));
-                }
-                catch (OperationCanceledException) { }
             }
             catch (OperationCanceledException)
             {
@@ -1132,6 +1162,28 @@ namespace Kirin_Tool
             catch (Exception ex)
             {
                 flashDialog.SetOverallComplete(false, $"OTA flash failed: {ex.Message}");
+            }
+            finally
+            {
+                if (flashDialogTask != null)
+                {
+                    while (!dialogClosed)
+                    {
+                        await Task.Delay(100);
+                        if (flashDialogTask.IsCompleted) break;
+                    }
+
+                    if (dialogClosed)
+                    {
+                        try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
+                    }
+
+                    try
+                    {
+                        await Task.WhenAny(flashDialogTask, Task.Delay(1000));
+                    }
+                    catch (OperationCanceledException) { }
+                }
             }
         }
 
@@ -1798,7 +1850,7 @@ namespace Kirin_Tool
             progressDialog.RequestClose += (s, e) =>
             {
                 dialogClosed = true;
-                cancellationTokenSource.Cancel();
+                try { cancellationTokenSource.Cancel(); } catch (ObjectDisposedException) { }
             };
 
             bool isFbUnlocked = fbLockState.ToUpper().Contains("UNLOCKED");
@@ -1811,14 +1863,27 @@ namespace Kirin_Tool
                 await _fastbootClient.RebootBootloaderAsync();
 
                 bool deviceReappeared = false;
-                for (int i = 0; i < 30; i++)
+                try
                 {
-                    await Task.Delay(1000);
-                    if (await _fastbootClient.IsDeviceConnected())
+                    for (int i = 0; i < 30; i++)
                     {
-                        deviceReappeared = true;
-                        break;
+                        await Task.Delay(1000, cancellationTokenSource.Token);
+                        if (await _fastbootClient.IsDeviceConnected())
+                        {
+                            deviceReappeared = true;
+                            break;
+                        }
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    progressDialog.SetOverallComplete(false, "Operation cancelled by user.");
+                    while (!dialogClosed)
+                    {
+                        await Task.Delay(100);
+                        if (dialogTask.IsCompleted) break;
+                    }
+                    return;
                 }
 
                 if (!deviceReappeared)
@@ -1851,12 +1916,12 @@ namespace Kirin_Tool
                             for (int i = 0; i < rescuePartitions.Count; i++)
                                 if (missing.Contains(rescuePartitions[i])) progressDialog.CompletePartitionByIndex(i, false, "Not found in UPDATE.APP");
                             progressDialog.SetOverallComplete(false, "Experimental Kirin 9000: required recovery images missing; no images flashed.");
-                            await dialogTask;
                             return;
                         }
                     }
                     for (int i = 0; i < rescuePartitions.Count; i++)
                     {
+                        cancellationTokenSource.Token.ThrowIfCancellationRequested();
                         string pName = rescuePartitions[i];
                         var pInfo = updateApp.Partitions.FirstOrDefault(p => p.Name.Equals(pName, StringComparison.OrdinalIgnoreCase));
 
@@ -1871,6 +1936,7 @@ namespace Kirin_Tool
                         string imgPath = Path.Combine(tempDir, $"{pName}.img");
                         await updateApp.ExtractPartition(pInfo, imgPath);
 
+                        cancellationTokenSource.Token.ThrowIfCancellationRequested();
                         progressDialog.UpdateCurrentPartitionByIndex(i, "Flashing...", 70);
                         string flashCmd = rescuePlan[i].Target;
 
@@ -1910,12 +1976,6 @@ namespace Kirin_Tool
                 {
                     progressDialog.SetOverallComplete(false, "Failed to prepare or flash rescue partitions.");
                 }
-
-                while (!dialogClosed)
-                {
-                    await Task.Delay(100);
-                    if (dialogTask.IsCompleted) break;
-                }
             }
             catch (OperationCanceledException)
             {
@@ -1928,6 +1988,14 @@ namespace Kirin_Tool
             finally
             {
                 try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
+                if (dialogTask != null)
+                {
+                    while (!dialogClosed)
+                    {
+                        await Task.Delay(100);
+                        if (dialogTask.IsCompleted) break;
+                    }
+                }
             }
         }
 
@@ -1946,7 +2014,7 @@ namespace Kirin_Tool
 
         private async Task HandleWriteSerialNumber()
         {
-            var newSn = NewSerialInput.Text.Trim();
+            var newSn = (NewSerialInput.Text ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(newSn))
             {
                 await ShowMessageBox("Input Error", "New Serial Number cannot be empty.");
@@ -1993,40 +2061,29 @@ namespace Kirin_Tool
                     }
                 });
 
-                var unlockTask = _fastbootClient.UnlockBootloaderAsync(progress);
+                using var unlockCts = new CancellationTokenSource();
+                var unlockTask = _fastbootClient.UnlockBootloaderAsync(progress, unlockCts.Token);
 
                 var alreadyUnlockedTask = alreadyUnlockedDetected.Task;
                 var checkTask = await Task.WhenAny(unlockTask, Task.Delay(2000));
 
                 if (alreadyUnlockedTask.IsCompleted && alreadyUnlocked)
                 {
+                    unlockCts.Cancel();
                     await ShowMessageBox("Already Unlocked", "The device's bootloader is already unlocked.");
                     return;
                 }
 
-                if (checkTask == unlockTask)
+                if (checkTask != unlockTask)
                 {
-                    string currentOutput;
-                    lock (outputLock)
+                    var confirmResult = await _dialogService.ShowConfirmDialog("Action Needed", "Please press the POWER button on your device, then click 'I Pressed It'.", "I Pressed It", "Cancel");
+
+                    if (confirmResult != true)
                     {
-                        currentOutput = fullOutput;
-                    }
-                    
-                    string lowerOutput = currentOutput.ToLower();
-                    if (lowerOutput.Contains("already fastboot unlocked") ||
-                        (lowerOutput.Contains("failed") && lowerOutput.Contains("already") && lowerOutput.Contains("unlocked")) ||
-                        (lowerOutput.Contains("already") && lowerOutput.Contains("unlocked") && lowerOutput.Contains("remote")))
-                    {
-                        await ShowMessageBox("Already Unlocked", "The device's bootloader is already unlocked.");
+                        unlockCts.Cancel();
+                        try { await unlockTask; } catch { }
                         return;
                     }
-                }
-
-                var confirmResult = await _dialogService.ShowConfirmDialog("Action Needed", "Please press the POWER button on your device, then click 'I Pressed It'.", "I Pressed It", "Cancel");
-
-                if (confirmResult != true)
-                {
-                    return;
                 }
 
                 var unlockResult = await unlockTask;
@@ -2554,7 +2611,11 @@ namespace Kirin_Tool
 
             var line = output.Split('\n', '\r')
                              .Select(l => l.Trim())
-                             .FirstOrDefault(l => l.Contains(":") && !l.StartsWith("finished") && !l.StartsWith("OKAY"));
+                             .FirstOrDefault(l => l.Contains(":") &&
+                                 !l.StartsWith("finished", StringComparison.OrdinalIgnoreCase) &&
+                                 !l.StartsWith("OKAY", StringComparison.OrdinalIgnoreCase) &&
+                                 !l.StartsWith("FAILED", StringComparison.OrdinalIgnoreCase) &&
+                                 !l.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase));
                              
             if (line != null)
             {

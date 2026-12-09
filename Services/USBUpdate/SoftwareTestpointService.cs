@@ -62,8 +62,8 @@ namespace Kirin_Tool.Services.USBUpdate
             _log($"Preparing Base UPDATE.APP: {Path.GetFullPath(updateAppPath)}");
             extractor.ExtractUpToXloader(updateAppPath);
 
-            string xloaderPath = Path.Combine(_dloadDirectory, "XLOADER.img");
-            string xloaderHeaderPath = Path.Combine(_dloadDirectory, "XLOADER.img.header");
+            string xloaderPath = FindExtractedFile("XLOADER.img");
+            string xloaderHeaderPath = FindExtractedFile("XLOADER.img.header");
             if (!File.Exists(xloaderPath))
             {
                 throw new Exception("Extraction failed, XLOADER not found in Base UPDATE.");
@@ -130,7 +130,7 @@ namespace Kirin_Tool.Services.USBUpdate
 
             extractor.ExtractSinglePartition(updateAppPath, "XLOADER");
 
-            string xloaderPath = Path.Combine(_dloadDirectory, "XLOADER.img");
+            string xloaderPath = FindExtractedFile("XLOADER.img");
             if (!File.Exists(xloaderPath))
             {
                 throw new Exception("XLOADER.img extraction failed");
@@ -138,6 +138,23 @@ namespace Kirin_Tool.Services.USBUpdate
 
 
             await patcher.FlashXloaderViaFastbootAsync(xloaderPath);
+        }
+
+        private string FindExtractedFile(string expectedFileName)
+        {
+            string exact = Path.Combine(_dloadDirectory, expectedFileName);
+            if (File.Exists(exact) || !Directory.Exists(_dloadDirectory))
+            {
+                return exact;
+            }
+            foreach (string candidate in Directory.EnumerateFiles(_dloadDirectory))
+            {
+                if (Path.GetFileName(candidate).Equals(expectedFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return candidate;
+                }
+            }
+            return exact;
         }
     }
 }

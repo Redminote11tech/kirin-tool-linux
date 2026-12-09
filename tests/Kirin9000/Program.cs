@@ -77,4 +77,71 @@ try {
 } finally {Directory.Delete(fixtureDir,true);}
 combo.SelectedItem=combo.Items.OfType<ComboBoxItem>().Single(x=>x.Content?.ToString()?.Contains("hisi980")==true);Dispatcher.UIThread.RunJobs();
 Check(!owner.FindControl<Border>("Kirin9000Notice")!.IsVisible,"switching back clears experimental notice");
+// Bug-audit regression checks (offline, no hardware):
+{
+ string regDir=Path.Combine(Path.GetTempPath(),"kirin-audit-reg-"+Guid.NewGuid().ToString("N"));
+ Directory.CreateDirectory(regDir);
+ try {
+  // #2: GenerateFlashingXml works with gb2312 without ParseFlashingXml first
+  var flasher=new FastbootFlasherService(new FastbootClient("/tmp/no-device"));
+  string xmlOut=Path.Combine(regDir,"flash.xml");
+  flasher.GenerateFlashingXml(new List<FastbootPartition>{new("boot"){Identifier="boot",DumpPath=Path.Combine(regDir,"boot.img")}},xmlOut);
+  Check(File.Exists(xmlOut)&&File.ReadAllText(xmlOut).Contains("gb2312"),"GenerateFlashingXml registers gb2312 and writes XML");
+  // #5: OemInfoEditor rejects >512B payload and ignores truncated trailing block
+  byte[] oem=new byte[0x400+500];
+  System.Text.Encoding.ASCII.GetBytes("OEM_INFO").CopyTo(oem,0);
+  BitConverter.GetBytes(8).CopyTo(oem,8); BitConverter.GetBytes(0x5ee).CopyTo(oem,12);
+  System.Text.Encoding.ASCII.GetBytes("OEM_INFO").CopyTo(oem,0x400);
+  BitConverter.GetBytes(8).CopyTo(oem,0x400+8); BitConverter.GetBytes(0x5de).CopyTo(oem,0x400+12);
+  var editor=new OemInfoEditor(oem);
+  var edited=editor.EditEntries("VOG-L29","hw/eea");
+  Check(edited.Length==oem.Length,"OemInfoEditor skips truncated trailing block safely");
+  bool threwTooLong=false;
+  try{editor.EditEntries(new string('A',600),"hw/eea");}catch(ArgumentException){threwTooLong=true;}
+  Check(threwTooLong,"OemInfoEditor rejects >512-byte payload");
+  // #7: SuperMerger rejects truncated image & invalid chunk size
+  string trunc=Path.Combine(regDir,"trunc.img"), badChunk=Path.Combine(regDir,"badchunk.img"), mOut=Path.Combine(regDir,"merged.img");
+  File.WriteAllBytes(trunc,new byte[10]);
+  bool threwEof=false;
+  try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(trunc,trunc,mOut)).GetAwaiter().GetResult();}catch(EndOfStreamException){threwEof=true;}
+  Check(threwEof,"SuperMerger rejects truncated sparse header");
+  using(var bw=new BinaryWriter(File.Create(badChunk))){bw.Write(0xed26ff3au);bw.Write((ushort)1);bw.Write((ushort)0);bw.Write((ushort)28);bw.Write((ushort)12);bw.Write(4096u);bw.Write(1u);bw.Write(1u);bw.Write(0u);bw.Write((ushort)0xCAC1);bw.Write((ushort)0);bw.Write(1u);bw.Write(4u);}
+  bool threwBadChunk=false;
+  try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(badChunk,badChunk,mOut)).GetAwaiter().GetResult();}catch(InvalidDataException){threwBadChunk=true;}
+  Check(threwBadChunk,"SuperMerger rejects chunk.TotalSize < CHUNK_HEADER_SIZE");
+  // #3: ProcessDialogUapp CloseButton still closes even if RequestClose throws ObjectDisposedException
+  var cts=new CancellationTokenSource();
+  var dlg=new Kirin_Tool.UI.ProcessDialogUapp(new List<PartitionInfo>{new(){Name="BOOT"}},cts);
+  dlg.RequestClose+=(_,_)=>cts.Cancel();
+  dlg.Show(owner);Dispatcher.UIThread.RunJobs();
+  cts.Dispose();
+  typeof(Kirin_Tool.UI.ProcessDialogUapp).GetMethod("CloseButton_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(dlg,[new Button(),new RoutedEventArgs(Button.ClickEvent)]);
+  Dispatcher.UIThread.RunJobs();
+  Check(!dlg.IsVisible,"ProcessDialogUapp closes cleanly even if CTS was disposed");
+  // #10: FlashPartitionItem reuses a single DispatcherTimer across repeated UpdateStatus calls
+  var fpi=new Kirin_Tool.UI.FlashPartitionItem(new PartitionInfo{Name="SYSTEM"});
+  var timerField=typeof(Kirin_Tool.UI.FlashPartitionItem).GetField("_tickTimer",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  var t0=timerField.GetValue(fpi);
+  fpi.ProgressValue=25; fpi.UpdateStatus("Flashing..."); fpi.ProgressValue=50; fpi.UpdateStatus("Flashing...");
+  var t1=timerField.GetValue(fpi);
+  fpi.StopTracking();
+  Check(ReferenceEquals(t0,t1)&&t0!=null,"FlashPartitionItem reuses single DispatcherTimer without leaking");
+  // #13: ParseGetVar rejects FAILED lines
+  var parseGetVar=typeof(MainWindow).GetMethod("ParseGetVar",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  Check((string)parseGetVar.Invoke(owner,["FAILED (remote: 'Command not allowed')\nFinished. Total time: 0.001s","Unknown"])! =="Unknown","ParseGetVar rejects FAILED lines");
+  Check((string)parseGetVar.Invoke(owner,["devicemodel: VOG-L29\nFinished. Total time: 0.001s","Unknown"])! =="VOG-L29","ParseGetVar preserves valid values");
+  // #8 & #9: UnlockBootloaderAsync drains stderr even when stdout closes immediately, and cancels cleanly
+  string fakeUnlock=Path.Combine(regDir,"fake-unlock");
+  File.WriteAllText(fakeUnlock,"#!/usr/bin/python3\nimport sys,time\nsys.stdout.close()\ntime.sleep(0.2)\nsys.stderr.write('OKAY [ 0.005s]\\n')\nsys.stderr.flush()\n");
+  File.SetUnixFileMode(fakeUnlock,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+  var unlockRes=Task.Run(()=>new FastbootClient(fakeUnlock).UnlockBootloaderAsync()).GetAwaiter().GetResult();
+  Check(unlockRes.IsSuccess&&unlockRes.Output.Contains("OKAY"),"UnlockBootloaderAsync drains stderr after stdout EOF");
+  string fakeHang=Path.Combine(regDir,"fake-hang");
+  File.WriteAllText(fakeHang,"#!/usr/bin/python3\nimport time\ntime.sleep(30)\n");
+  File.SetUnixFileMode(fakeHang,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+  using var cancelCts=new CancellationTokenSource(200);
+  var cancelRes=Task.Run(()=>new FastbootClient(fakeHang).UnlockBootloaderAsync(null!,cancelCts.Token)).GetAwaiter().GetResult();
+  Check(!cancelRes.IsSuccess&&cancelRes.Output.Contains("cancelled"),"UnlockBootloaderAsync kills fastboot process on cancel");
+ } finally { try{Directory.Delete(regDir,true);}catch{} }
+}
 owner.Close();Console.WriteLine($"{count} Kirin9000/PSID checks passed; no device operations.");

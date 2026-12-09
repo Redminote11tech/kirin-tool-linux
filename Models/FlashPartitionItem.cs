@@ -162,18 +162,21 @@ namespace Kirin_Tool.UI
 
         private void StartTimer()
         {
-            _tickTimer = new DispatcherTimer
+            if (_tickTimer == null)
             {
-                Interval = TimeSpan.FromSeconds(1)
-            };
-            _tickTimer.Tick += (s, e) =>
-            {
-                if (_stopwatch != null && _stopwatch.IsRunning)
+                _tickTimer = new DispatcherTimer
                 {
-                    var elapsed = _stopwatch.Elapsed;
-                    TimeElapsed = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
-                }
-            };
+                    Interval = TimeSpan.FromSeconds(1)
+                };
+                _tickTimer.Tick += (s, e) =>
+                {
+                    if (_stopwatch != null && _stopwatch.IsRunning)
+                    {
+                        var elapsed = _stopwatch.Elapsed;
+                        TimeElapsed = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+                    }
+                };
+            }
             if (!_tickTimer.IsEnabled)
             {
                 _tickTimer.Start();

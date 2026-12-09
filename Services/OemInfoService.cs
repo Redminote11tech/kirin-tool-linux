@@ -50,8 +50,9 @@ namespace Kirin_Tool.Services
                 if (pullFromDevice)
                 {
                     progress?.Report("Pulling OEMInfo from device...");
+                    CleanupTempFiles();
                     var pullResult = await _fastbootClient.PullOemInfo(_tempOemInfoPath);
-                    if (!pullResult.IsSuccess || !File.Exists(_tempOemInfoPath))
+                    if (!pullResult.IsSuccess || !File.Exists(_tempOemInfoPath) || new FileInfo(_tempOemInfoPath).Length == 0)
                     {
                         result.ErrorMessage = "Failed to pull OEMInfo from device. Make sure device is connected in fastboot mode.";
                         return result;

@@ -85,7 +85,7 @@ namespace Kirin_Tool.Utils
             }
             catch (OperationCanceledException)
             {
-                process.Kill();
+                try { process.Kill(); } catch (InvalidOperationException) { }
                 WriteLog(executablePath, arguments, $"[Process Timed Out after {timeout.TotalSeconds} seconds]");
                 throw new TimeoutException($"Process timed out after {(int)timeout.TotalSeconds} seconds");
             }

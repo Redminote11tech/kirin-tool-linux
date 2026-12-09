@@ -176,6 +176,10 @@ namespace Kirin_Tool.Services.USBUpdate
                         File.Copy(firstSuperHeaderPath, mergedHeaderPath, true);
 
                         long mergedSize = new FileInfo(mergedSuperPath).Length;
+                        if (mergedSize > uint.MaxValue)
+                        {
+                            throw new InvalidOperationException($"Merged super.img size ({mergedSize} bytes) exceeds the 4 GiB USB Update protocol limit.");
+                        }
                         byte[] headerBytes = File.ReadAllBytes(mergedHeaderPath);
                         if (headerBytes.Length >= 28)
                         {

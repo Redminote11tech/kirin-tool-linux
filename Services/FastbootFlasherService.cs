@@ -120,6 +120,7 @@ namespace Kirin_Tool.Services
 
         public void GenerateFlashingXml(List<FastbootPartition> partitions, string outputPath)
         {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             var doc = new XDocument(
                 new XDeclaration("1.0", "gb2312", "yes"),
                 new XElement("configurations",

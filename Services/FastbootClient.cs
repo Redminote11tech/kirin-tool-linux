@@ -187,7 +187,7 @@ namespace Kirin_Tool.Services
             return await CommandAsync("reboot-bootloader");
         }
 
-        public async Task<(bool IsSuccess, string Output)> UnlockBootloaderAsync(IProgress<string> progress = null)
+        public async Task<(bool IsSuccess, string Output)> UnlockBootloaderAsync(IProgress<string> progress = null, CancellationToken cancellationToken = default)
         {
             var processStartInfo = new ProcessStartInfo
             {
@@ -262,26 +262,35 @@ namespace Kirin_Tool.Services
                 }
             });
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(UnlockTimeoutMinutes));
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(UnlockTimeoutMinutes));
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, cancellationToken);
             try
             {
-                await process.WaitForExitAsync(cts.Token);
+                await process.WaitForExitAsync(linkedCts.Token);
             }
             catch (OperationCanceledException)
             {
-                process.Kill();
+                try { process.Kill(); } catch (InvalidOperationException) { }
                 try { process.WaitForExit(2000); } catch (InvalidOperationException) { }
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return (false, "Unlock cancelled by user.");
+                }
                 return (false, $"Process timed out after {UnlockTimeoutMinutes} minutes");
             }
 
             await Task.Delay(500);
             try
             {
-                await Task.WhenAny(outputTask, errorTask, Task.Delay(2000));
+                await Task.WhenAny(Task.WhenAll(outputTask, errorTask), Task.Delay(2000));
             }
             catch { }
 
-            string output = combinedBuilder.ToString();
+            string output;
+            lock (outputLock)
+            {
+                output = combinedBuilder.ToString();
+            }
             return (process.ExitCode == 0, output);
         }
 

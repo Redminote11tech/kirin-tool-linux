@@ -69,7 +69,9 @@ namespace Kirin_Tool.Utils
                     {
                         lastChunkOffset = fs.Position;
                         var chunk = ReadStruct<ChunkHeader>(reader);
-                        fs.Seek(chunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE, SeekOrigin.Current);
+                        if (chunk.TotalSize < SparseConstants.CHUNK_HEADER_SIZE)
+                            throw new InvalidDataException($"Invalid sparse chunk size ({chunk.TotalSize}) in {Path.GetFileName(largePath)}.");
+                        fs.Seek((long)chunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE, SeekOrigin.Current);
                     }
                 }
 
@@ -97,7 +99,9 @@ namespace Kirin_Tool.Utils
                         throw new Exception($"File {Path.GetFileName(smallPath)} is not a valid sparse image.");
 
                     var firstChunk = ReadStruct<ChunkHeader>(reader);
-                    newDataOffset = fs.Position + (firstChunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE);
+                    if (firstChunk.TotalSize < SparseConstants.CHUNK_HEADER_SIZE)
+                        throw new InvalidDataException($"Invalid sparse chunk size ({firstChunk.TotalSize}) in {Path.GetFileName(smallPath)}.");
+                    newDataOffset = fs.Position + ((long)firstChunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE);
                 }
 
                 using (var src = new FileStream(smallPath, FileMode.Open, FileAccess.Read))
@@ -131,7 +135,10 @@ namespace Kirin_Tool.Utils
 
         private static T ReadStruct<T>(BinaryReader reader) where T : struct
         {
-            byte[] bytes = reader.ReadBytes(Marshal.SizeOf<T>());
+            int size = Marshal.SizeOf<T>();
+            byte[] bytes = reader.ReadBytes(size);
+            if (bytes.Length < size)
+                throw new EndOfStreamException($"Unexpected end of sparse image while reading {typeof(T).Name}.");
             GCHandle handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
             try { return Marshal.PtrToStructure<T>(handle.AddrOfPinnedObject()); }
             finally { handle.Free(); }

@@ -1,15 +1,15 @@
 {
   "Utils/SuperMerger.cs": {
-    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
-    "sha256": "96eb33c436ee987640a27bd0e49d5fd83a9b76798263baafbd9920eb8837fa2f"
+    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed sparse chunk bounds and truncated-read guards; valid merge output bytes unchanged",
+    "sha256": "768d5c7a018a92030df0b24b58c1dae4fe73b7d1d11b1fd534f26c215a462e60"
   },
   "Services/USBUpdate/XloaderPatcher.cs": {
     "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
     "sha256": "17da39cb6a3bfe2abf3ec422dc95c8c6e68b02d325354c48f4ae6d8750636415"
   },
   "Services/OemInfoEditor.cs": {
-    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
-    "sha256": "63cb0cc92e13914a66ab9140d7b419ee92b9b75dda38f9244292ebd3eaaefe6d"
+    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed payload-length and full-block boundary guards; valid conversion bytes unchanged",
+    "sha256": "08e6e265f03c07db2e334bc0e5dbb6cbb22851f6ab26fdbc7c7a0f9eab76169c"
   },
   "Security/CryptoUtil.cs": {
     "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
@@ -20,8 +20,8 @@
     "sha256": "768f0c3ec23df7754011f9f9b538c538200ac6865ae4c9e62f3c9de451f92c28"
   },
   "Services/USBUpdate/SoftwareTestpointService.cs": {
-    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged",
-    "sha256": "bdf035d14b46f04d6f95ba655c730ea4ab61beb1f52604d300928c42ac09631f"
+    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged + reviewed case-insensitive XLOADER lookup on Linux",
+    "sha256": "8702bd244d6d23ee76aa50ad054bdd84a92753995879dc2972cbe7ca24bfd551"
   },
   "Services/VcomFlasher.cs": {
     "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + verified Linux option COM1 port-open DTR/RTS adaptation; packet protocol unchanged + candidate modal prompt ownership and Linux tty reopen after instructed cable replug",
@@ -40,12 +40,12 @@
     "sha256": "a591aaa27091f76e125a95e61c0ecc69f9e7a29759bb0705a05e06ecd702540e"
   },
   "MainWindow.axaml.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed OEMInfo Avalonia null-text compatibility fix + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + candidate5 read-only query error reporting + candidate6 offline extractor navigation and cancellation on window close + candidate6 r3 navigation uses stable page Tags alongside icons (no device handlers changed) + portable AppImage read-only udev notice on Opened/Activated; device handlers unchanged + v2.4.3 reviewed Kirin9000 operation gates, experimental rescue image mapping/preflight, OEM version format parsing and flash failure details + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged + PR #2 reviewed timeout progress-dialog close",
-    "sha256": "fbe1d3b44ef0fc57d569af0aeb8225752fdca8f07bb46633f390ae18a5db27e8"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed OEMInfo Avalonia null-text compatibility fix + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + candidate5 read-only query error reporting + candidate6 offline extractor navigation and cancellation on window close + candidate6 r3 navigation uses stable page Tags alongside icons (no device handlers changed) + portable AppImage read-only udev notice on Opened/Activated; device handlers unchanged + v2.4.3 reviewed Kirin9000 operation gates, experimental rescue image mapping/preflight, OEM version format parsing and flash failure details + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged + PR #2 reviewed timeout progress-dialog close + reviewed bug-audit fixes (modal USB Update prompt owner, writable dload fallback, CTS disposal/dialog-close wait, rescue cancellation, unlock cancel/immediate-exit, null SN input, ParseGetVar FAILED filter, RefreshAllPartitionSelections error guard)",
+    "sha256": "45dee452f541148c47d6fb9326f47ae2848d39759ee0063bcc81adab33c94716"
   },
   "UI/ProcessDialogUapp.axaml.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed Avalonia collection-binding initialization and completion-message fixes + candidate6 r2 additive offline extraction configuration/progress/finalization; legacy flashing methods unchanged + PR #2 reviewed container-based ScrollToPartition accuracy",
-    "sha256": "fd8064b1a6f3d1e48fb1318e33d40aaf4593523e11fd00c9dce5e1696c3e9998"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed Avalonia collection-binding initialization and completion-message fixes + candidate6 r2 additive offline extraction configuration/progress/finalization; legacy flashing methods unchanged + PR #2 reviewed container-based ScrollToPartition accuracy + reviewed Close/Cancel disposed-CTS safety and ReplacePartitions timer cleanup",
+    "sha256": "a54f2290516be095eb9d26509dc64306364f9fa952c537dd8a3bddb2cfd1af05"
   },
   "UI/ProgressDialog.axaml.cs": {
     "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b",
