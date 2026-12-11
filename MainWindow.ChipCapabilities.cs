@@ -13,8 +13,11 @@ public partial class MainWindow
     }
     private async Task<bool> AllowChipOperationAsync(string operation)
     {
-        if (ChipCapabilities.Allows(GetSelectedCpu(), operation)) return true;
-        await _dialogService.ShowMessageBox("Notice", ChipCapabilities.UnsupportedNotice, showHeading: true);
+        string chip = GetSelectedCpu();
+        if (ChipCapabilities.Allows(chip, operation)) return true;
+        // The notice names the actual reason: an unknown/typo chip gets its own text instead of
+        // the kirin-9000 one, which used to be shown for every denial (upstream review of PR #5).
+        await _dialogService.ShowMessageBox("Notice", ChipCapabilities.NoticeFor(chip) ?? ChipCapabilities.UnsupportedNotice, showHeading: true);
         return false;
     }
     private async void ReadPsid_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
