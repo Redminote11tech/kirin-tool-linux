@@ -37,7 +37,7 @@ Before submitting:
 ```bash
 dotnet build Kirin-Tool.csproj -c Release
 ```
-Run the relevant test projects under `tests/` (`StableParity`, `UsbTransport`, `Kirin9000`, `UdevNotice`, `UsbDiagnostics`).
+Run the relevant test projects under `tests/` (`StableParity`, `UsbTransport`, `Kirin9000`, `UdevNotice`, `UsbDiagnostics`, `CommandOutput`).
 
 * If your change touches a file tracked in `tests/StableParity/boundary.json`, **append** your change note to the existing `reference` string — do **not** overwrite previous audit history.
 * Do not introduce new compiler warnings over the `main` baseline.
