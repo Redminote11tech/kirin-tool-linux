@@ -4,6 +4,9 @@ namespace Kirin_Tool.Services;
 public static class ChipCapabilities
 {
     public const string Kirin9000 = "hisi9000";
+
+    /// <summary>What the CPU dropdown reports while nothing is selected (the default state).</summary>
+    public const string Unselected = "none";
     public const string UnsupportedNotice = "Unsupported for kirin 9000";
     public const string UnknownChipNotice = "Unknown chipset: no capability is granted";
 
@@ -27,8 +30,27 @@ public static class ChipCapabilities
         return false;
     }
 
+    /// <summary>True when the dropdown has no CPU selected ("none"), which is not an unknown chip.</summary>
+    public static bool IsUnselected(string? chip) =>
+        string.Equals(chip?.Trim(), Unselected, System.StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Operations that do not depend on a loader entry: they are pure fastboot reads, OEMInfo
+    /// conversion or the USB-Update reboot, so they stay available with no CPU selected.
+    /// This is deliberately wider than the kirin 9000 allow-list below: on an unselected CPU
+    /// the user has declared no SoC at all, so nothing that needs a loader is offered, but the
+    /// chip-agnostic workflows are not blocked either.
+    /// </summary>
+    private static bool IsChipAgnostic(string operation) =>
+        operation is "read-info" or "read-sn" or "read-psid" or "reboot-usb-update"
+            or "full-ota" or "convert-oem" or "dump-partitions";
+
     public static bool Allows(string chip, string operation)
     {
+        // "none" is the unselected default, not a typo: the chip-agnostic actions must keep
+        // working there (upstream review of PR #5), while every write path stays closed.
+        if (IsUnselected(chip)) return IsChipAgnostic(operation);
+
         // Unknown chip: nothing is granted (previously: everything was).
         if (!IsKnownChip(chip)) return false;
 
@@ -37,7 +59,8 @@ public static class ChipCapabilities
     }
 
     /// <summary>The notice text a surface should show for the given chip (null when the chip is known).</summary>
-    public static string? NoticeFor(string? chip) => IsKnownChip(chip) ? null : UnknownChipNotice;
+    public static string? NoticeFor(string? chip) =>
+        IsKnownChip(chip) || IsUnselected(chip) ? null : UnknownChipNotice;
 }
 
 public record RescueImageTarget(string Image, string Target);

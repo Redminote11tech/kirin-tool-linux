@@ -413,8 +413,20 @@ namespace Kirin_Tool.Services.USBUpdate
             // The header length is an attacker-controlled int32 from the package. A value below
             // the 98-byte fixed part would seek backwards, and an unbounded one would be read
             // whole into memory (audit 2026-11-15 round3 §1.3).
-            if (headerLength < 98 || headerLength > 4096)
-                throw new InvalidDataException("UPDATE.APP entry declares an implausible header length (" + headerLength + ")");
+            //
+            // Do NOT cap this at 4 KiB: in Huawei's format the declared header carries a per-4 KiB
+            // CRC16 table, so it grows with the partition. Real values (VOG-L29 10.0.0.190):
+            // KERNEL 12,386 / ERECOVERY_RAMDISK 16,482 / PREAS 343,244 / SUPER 1,953,612 bytes.
+            // The bound is therefore "inside the file we are already reading" plus a generous
+            // absolute ceiling that still keeps the allocation finite.
+            const int MaxDeclaredHeaderLength = 16 * 1024 * 1024;
+            long bytesLeftInPackage = reader.BaseStream.Length - reader.BaseStream.Position;
+            if (headerLength < 98
+                || headerLength > MaxDeclaredHeaderLength
+                || headerLength - 98 > bytesLeftInPackage)
+                throw new InvalidDataException(
+                    "UPDATE.APP entry declares an implausible header length (" + headerLength
+                    + "); " + bytesLeftInPackage + " byte(s) remain in the package");
 
             int remainingHeaderLen = headerLength - 98;
 
