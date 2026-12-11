@@ -35,15 +35,19 @@ public static class ChipCapabilities
         string.Equals(chip?.Trim(), Unselected, System.StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Operations that do not depend on a loader entry: they are pure fastboot reads, OEMInfo
-    /// conversion or the USB-Update reboot, so they stay available with no CPU selected.
-    /// This is deliberately wider than the kirin 9000 allow-list below: on an unselected CPU
-    /// the user has declared no SoC at all, so nothing that needs a loader is offered, but the
-    /// chip-agnostic workflows are not blocked either.
+    /// Operations that do not depend on a loader entry: pure fastboot reads, OEMInfo conversion,
+    /// the XML partition-set flash, the plain reboot and the USB-Update reboot. None of them
+    /// consults <see cref="FirmwareUnlocker.CpuAddresses"/> (the only caller is
+    /// <c>MainWindow.HandleUnlockFastboot</c>), so they stay available with no CPU selected —
+    /// before D-17 an unselected CPU allowed everything, and closing these would break the
+    /// default unselected state instead of only the writes that need a known SoC
+    /// (upstream review of PR #5).
+    /// Everything else (frp-remove, write-sn, enable-downgrade, unlock-fastboot,
+    /// unlock-bootloader, sw-testpoint-*) rewrites loader- or SoC-specific state and stays closed.
     /// </summary>
     private static bool IsChipAgnostic(string operation) =>
         operation is "read-info" or "read-sn" or "read-psid" or "reboot-usb-update"
-            or "full-ota" or "convert-oem" or "dump-partitions";
+            or "full-ota" or "convert-oem" or "dump-partitions" or "flash-xml" or "reboot";
 
     public static bool Allows(string chip, string operation)
     {

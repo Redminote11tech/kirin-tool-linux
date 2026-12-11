@@ -17,10 +17,16 @@ Check(ChipCapabilities.Allows("hisi9000","reboot-usb-update"),"experimental resc
 foreach(var operation in new[]{"unlock-fastboot","write-sn","frp-remove","unlock-bootloader","enable-downgrade","sw-testpoint-enter","sw-testpoint-exit","dump-partitions","flash-xml","full-ota","convert-oem","reboot"})
  Check(!ChipCapabilities.Allows("hisi9000",operation),operation+" blocked");
 Check(ChipCapabilities.Allows("hisi980","write-sn")&&ChipCapabilities.Allows("hisi990","unlock-fastboot"),"existing chip policy retained");
-// The dropdown's unselected default is "none", not an unknown chip: chip-agnostic
-// fastboot/read/OEMInfo actions must keep working there (upstream review of PR #5).
-foreach(var operation in new[]{"read-info","read-sn","read-psid","reboot-usb-update","full-ota","convert-oem","dump-partitions"})
+// The dropdown's unselected default is "none", not an unknown chip: the operations that do
+// not consult the loader table must keep working there (upstream review of PR #5). flash-xml
+// and reboot are two of them - closing them left the default state unable to flash or reboot,
+// which the pre-D-17 code allowed.
+foreach(var operation in new[]{"read-info","read-sn","read-psid","reboot-usb-update","full-ota","convert-oem","dump-partitions","flash-xml","reboot"})
  Check(ChipCapabilities.Allows("none",operation),"default unselected CPU ('none') allows "+operation);
+// ...and the loader/SoC-specific writes stay closed with no CPU selected.
+foreach(var operation in new[]{"frp-remove","write-sn","enable-downgrade","unlock-fastboot","unlock-bootloader","sw-testpoint-enter","sw-testpoint-exit"})
+ Check(!ChipCapabilities.Allows("none",operation),"default unselected CPU ('none') still refuses "+operation);
+Check(ChipCapabilities.NoticeFor("none")==null,"the unselected default shows no chip notice");
 // D-17 (2026-11-17): an unknown/typo chip is no longer a wildcard. Every operation, including
 // the read-only ones, is denied; and the known-chip list is the loader table itself.
 foreach(var unknown in new[]{"","hisi000","his i990","kirin990","HISI990x"})
