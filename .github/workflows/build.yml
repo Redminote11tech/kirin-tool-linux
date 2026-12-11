@@ -25,6 +25,11 @@ jobs:
       - name: USB transfer diagnostic regression tests (no hardware)
         run: dotnet run --project tests/UsbDiagnostics -c Release -p:NuGetAudit=false
 
+      # Loader-reply classifier: line-final OKAY/SUCCESS on either stream, failure wins.
+      # Every fixture in tests/CommandOutput is a shape real fastboot prints (engine.c:126,246,270).
+      - name: Loader-reply classifier regression tests (no hardware)
+        run: dotnet run --project tests/CommandOutput -c Release -p:NuGetAudit=false
+
       - name: Native fastboot hardware-free parity tests
         run: ./fastboot-modern/test.sh
 
