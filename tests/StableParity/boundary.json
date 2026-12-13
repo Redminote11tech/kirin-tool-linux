@@ -8,8 +8,8 @@
     "sha256": "17da39cb6a3bfe2abf3ec422dc95c8c6e68b02d325354c48f4ae6d8750636415"
   },
   "Services/OemInfoEditor.cs": {
-    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed payload-length and full-block boundary guards; valid conversion bytes unchanged",
-    "sha256": "08e6e265f03c07db2e334bc0e5dbb6cbb22851f6ab26fdbc7c7a0f9eab76169c"
+    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed payload-length and full-block boundary guards; valid conversion bytes unchanged + D-11: EditEntriesDetailed reports how many model/region entries were rewritten; a conversion that matches nothing is no longer treated as success (EditEntries keeps its signature).",
+    "sha256": "c62d8e9ba8b58a21db548f67be3a03ae6f0f477a17cdfd6673b2fc51afb23f4f"
   },
   "Security/CryptoUtil.cs": {
     "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
@@ -36,12 +36,12 @@
     "sha256": "9d6eedfef8d8b3fc973328f1c813123492afe55de7f07a3e0be660f112d6294b"
   },
   "Services/USBUpdate/USBUpdateApp.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b",
-    "sha256": "a591aaa27091f76e125a95e61c0ecc69f9e7a29759bb0705a05e06ecd702540e"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + S1: every entry name is validated against the known partition-name table before it reaches an output path (path traversal). + reviewed header-length bound: no 4 KiB cap (real UPDATE.APP headers carry a per-4 KiB CRC16 table: KERNEL 12,386 / ERECOVERY_RAMDISK 16,482 / SUPER 1,953,612 bytes); the bound is the bytes actually left in the package plus a 16 MiB ceiling.",
+    "sha256": "0e2f57bc720dc15afc6c242ca555267451661d31cf2acd69efc701750e96d118"
   },
   "MainWindow.axaml.cs": {
-    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed OEMInfo Avalonia null-text compatibility fix + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + candidate5 read-only query error reporting + candidate6 offline extractor navigation and cancellation on window close + candidate6 r3 navigation uses stable page Tags alongside icons (no device handlers changed) + portable AppImage read-only udev notice on Opened/Activated; device handlers unchanged + v2.4.3 reviewed Kirin9000 operation gates, experimental rescue image mapping/preflight, OEM version format parsing and flash failure details + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged + PR #2 reviewed timeout progress-dialog close + reviewed bug-audit fixes (modal USB Update prompt owner, writable dload fallback, CTS disposal/dialog-close wait, rescue cancellation, unlock cancel/immediate-exit, null SN input, ParseGetVar FAILED filter, RefreshAllPartitionSelections error guard)",
-    "sha256": "45dee452f541148c47d6fb9326f47ae2848d39759ee0063bcc81adab33c94716"
+    "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed OEMInfo Avalonia null-text compatibility fix + candidate modal prompt ownership and Linux tty reopen after instructed cable replug + candidate5 read-only query error reporting + candidate6 offline extractor navigation and cancellation on window close + candidate6 r3 navigation uses stable page Tags alongside icons (no device handlers changed) + portable AppImage read-only udev notice on Opened/Activated; device handlers unchanged + v2.4.3 reviewed Kirin9000 operation gates, experimental rescue image mapping/preflight, OEM version format parsing and flash failure details + v2.4.8 reviewed diagnostics-only service logging and error preservation; wire commands, timing, retries and firmware patching unchanged + PR #2 reviewed timeout progress-dialog close + reviewed bug-audit fixes (modal USB Update prompt owner, writable dload fallback, CTS disposal/dialog-close wait, rescue cancellation, unlock cancel/immediate-exit, null SN input, ParseGetVar FAILED filter, RefreshAllPartitionSelections error guard) + D-05: partitions skipped by the secure-partition gate are counted as skipped instead of successful (the tally is Services/Verdict/FlashTally and the skipped count is named in the message); device commands, wire bytes, timings and retries unchanged.",
+    "sha256": "cf70d04b09f5ff81395335d219392dbb0015d2d3270e5784b1f6f1f891eafb67"
   },
   "UI/ProcessDialogUapp.axaml.cs": {
     "reference": "8b8a2b46cd6b1cf455cb277ac55a42fc942eeb9b + reviewed Avalonia collection-binding initialization and completion-message fixes + candidate6 r2 additive offline extraction configuration/progress/finalization; legacy flashing methods unchanged + PR #2 reviewed container-based ScrollToPartition accuracy + reviewed Close/Cancel disposed-CTS safety and ReplacePartitions timer cleanup",

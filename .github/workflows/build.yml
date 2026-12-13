@@ -25,6 +25,17 @@ jobs:
       - name: USB transfer diagnostic regression tests (no hardware)
         run: dotnet run --project tests/UsbDiagnostics -c Release -p:NuGetAudit=false
 
+      # The UPDATE.APP header-bound fixture (real 12,386 / 16,482 / 343,244 / 1,953,612-byte
+      # headers accepted, an impossible declared length refused) lives here; before this step
+      # existed the fixture was never executed by CI.
+      - name: UPDATE.APP extractor + USB transport regression tests (no hardware)
+        run: dotnet run --project tests/UsbTransport -c Release -p:NuGetAudit=false
+
+      # holds the ChipCapabilities checks for the unselected "none" state and the
+      # loader-independent allow-list.
+      - name: Chip capability gate regression tests (no hardware)
+        run: dotnet run --project tests/Kirin9000 -c Release -p:NuGetAudit=false
+
       - name: Native fastboot hardware-free parity tests
         run: ./fastboot-modern/test.sh
 
