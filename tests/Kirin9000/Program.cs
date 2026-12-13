@@ -129,6 +129,19 @@ Check(!owner.FindControl<Border>("Kirin9000Notice")!.IsVisible,"switching back c
   bool threwBadChunk=false;
   try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(badChunk,badChunk,mOut)).GetAwaiter().GetResult();}catch(InvalidDataException){threwBadChunk=true;}
   Check(threwBadChunk,"SuperMerger rejects chunk.TotalSize < CHUNK_HEADER_SIZE");
+  // D-09: one dump verdict for both verbs, and a dump without an acknowledgment is not evidence
+  var dumpMissing=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(0,4096,"OKAY",null);
+  Check(!dumpMissing.Ok&&dumpMissing.Verdict=="file-missing","dump is refused when no file was written");
+  var dumpNoReply=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(4096,4096,"",null);
+  Check(!dumpNoReply.Ok&&dumpNoReply.Verdict=="loader-reply-missing","dump is refused when the loader printed nothing");
+  var dumpFail=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(4096,4096,"FAILED (remote: 'Command not allowed')",null);
+  Check(!dumpFail.Ok&&dumpFail.Verdict=="loader-reported-failure","dump is refused on a failure token");
+  var dumpTrunc=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(1024,4096,"OKAY",null);
+  Check(!dumpTrunc.Ok&&dumpTrunc.Verdict=="file-truncated","dump shorter than the declared size is refused");
+  var dumpPadded=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(8192,4096,"OKAY",null);
+  Check(dumpPadded.Ok&&dumpPadded.Verdict=="file-padded","dump longer than the declared size is accepted and named");
+  var dumpUnknown=Kirin_Tool.Services.Verdict.DumpVerdict.Evaluate(4096,null,"OKAY",null);
+  Check(dumpUnknown.Ok&&!dumpUnknown.SizeChecked,"unknown declared size leaves the size half unchecked, not silently passed");
   // #3: ProcessDialogUapp CloseButton still closes even if RequestClose throws ObjectDisposedException
   var cts=new CancellationTokenSource();
   var dlg=new Kirin_Tool.UI.ProcessDialogUapp(new List<PartitionInfo>{new(){Name="BOOT"}},cts);

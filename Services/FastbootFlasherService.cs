@@ -19,6 +19,7 @@
  */
 
 using Kirin_Tool.Models;
+using Kirin_Tool.Services.Verdict;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,6 +29,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
+using Kirin_Tool.Utils;
 
 namespace Kirin_Tool.Services
 {
@@ -55,25 +57,34 @@ namespace Kirin_Tool.Services
                 // file-exists success check pass without a real dump.
                 try { if (File.Exists(savePath)) File.Delete(savePath); } catch { }
 
-                var result = await _fastbootClient.OemCommandAsync($"dump-emmc {partitionName} \"{savePath}\"", timeoutMinutes: 300);
-                bool isSuccess = DumpFileWasWritten(savePath) &&
-                                !string.IsNullOrEmpty(result) &&
-                                !result.ToLower().Contains("fail") &&
-                                !result.ToLower().Contains("error");
+                // D-09 / audit F09+S22: the declared partition size is the only host-side bound
+                // a dump can be checked against. When the loader cannot answer, the size half is
+                // reported as unchecked instead of being silently skipped.
+                long? declaredBytes = await DeclaredPartitionSizeAsync(partitionName);
 
-                if (isSuccess)
+                var result = await _fastbootClient.OemCommandAsync($"dump-emmc {partitionName} \"{savePath}\"", timeoutMinutes: 300);
+                var emmcVerdict = JudgeDump(savePath, declaredBytes, result);
+                ReportDumpVerdict(partitionName, "dump-emmc", emmcVerdict);
+
+                if (emmcVerdict.Ok)
+                {
                     return (true, result ?? "Dump completed");
+                }
 
                 var storageResult = await _fastbootClient.OemCommandAsync($"dump-storage {partitionName} \"{savePath}\"", timeoutMinutes: 300);
-                bool storageSuccess = DumpFileWasWritten(savePath) &&
-                                     !string.IsNullOrEmpty(storageResult) &&
-                                     !storageResult.ToLower().Contains("fail") &&
-                                     !storageResult.ToLower().Contains("error");
-                if (!storageSuccess)
+                var storageVerdict = JudgeDump(savePath, declaredBytes, storageResult);
+                ReportDumpVerdict(partitionName, "dump-storage", storageVerdict);
+                if (!storageVerdict.Ok)
                 {
-                    return (false, string.IsNullOrEmpty(storageResult) || storageResult.ToLower().Contains("fail") || storageResult.ToLower().Contains("error")
-                        ? $"Dump failed. The Huawei fastboot client normally writes '{savePath}' on the host; the system fastboot cannot save uploaded partition data."
-                        : storageResult);
+                    // The verdict carries the reason (empty reply, failure token, truncated, missing
+                    // file); the loader's own text is only a hint and used to be returned as the
+                    // explanation even when it said "OKAY".
+                    string hint = string.IsNullOrEmpty(storageResult)
+                        || storageResult.ToLower().Contains("fail")
+                        || storageResult.ToLower().Contains("error")
+                        ? $" The Huawei fastboot client normally writes '{savePath}' on the host; the system fastboot cannot save uploaded partition data."
+                        : string.Empty;
+                    return (false, storageVerdict.Reason + hint);
                 }
                 return (true, storageResult ?? "Dump completed");
             }
@@ -87,18 +98,48 @@ namespace Kirin_Tool.Services
             }
         }
 
-        // Stock fastboot passes "oem dump-*" through without saving the uploaded data,
-        // so a "successful" response can still leave no file behind.
-        private static bool DumpFileWasWritten(string savePath)
+        /// <summary>
+        /// D-09: the verdict (including "accepted as padded" and "declared size unknown, size half
+        /// not checked") goes into the diagnostics log, so the admitted states are visible after the
+        /// run instead of being dropped by the success branch.
+        /// </summary>
+        private static void ReportDumpVerdict(string partitionName, string verb, DumpVerdictResult verdict) =>
+            ProcessRunner.WriteDiagnostic("Dump", verb + " " + partitionName + ": " + verdict.Verdict + " - " + verdict.Reason);
+
+        /// <summary>
+        /// D-09: one dump verdict for both verbs, so neither verb can drift into a weaker rule.
+        /// </summary>
+        private static DumpVerdictResult JudgeDump(string savePath, long? declaredBytes, string? output) =>
+            DumpVerdict.Evaluate(DumpFileBytes(savePath), declaredBytes, output, null);
+
+        private static long DumpFileBytes(string savePath)
         {
             try
             {
                 var info = new FileInfo(savePath);
-                return info.Exists && info.Length > 0;
+                return info.Exists ? info.Length : 0;
             }
             catch
             {
-                return false;
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// D-09: ask the loader how large the partition is. Any failure (verb unsupported, empty
+        /// reply, timeout) yields null - "unknown" is an honest answer, the size half is then
+        /// reported as unchecked by <see cref="DumpVerdict"/>.
+        /// </summary>
+        private async Task<long?> DeclaredPartitionSizeAsync(string partitionName)
+        {
+            try
+            {
+                var reply = await _fastbootClient.QueryVariableAsync("partition-size:" + partitionName);
+                return DumpVerdict.ParseDeclaredSize(reply?.Output);
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
