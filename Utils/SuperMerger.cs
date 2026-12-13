@@ -20,9 +20,11 @@
 
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Kirin_Tool.Services.Verdict;
 
 namespace Kirin_Tool.Utils
 {
@@ -65,14 +67,29 @@ namespace Kirin_Tool.Utils
                     if (hLarge.Magic != SparseConstants.SPARSE_HEADER_MAGIC) 
                         throw new Exception($"File {Path.GetFileName(largePath)} is not a valid sparse image.");
 
+                    var largeChunks = new List<SparseChunkFact>(hLarge.TotalChunks > 4096 ? 4096 : (int)hLarge.TotalChunks);
                     for (int i = 0; i < hLarge.TotalChunks; i++)
                     {
                         lastChunkOffset = fs.Position;
                         var chunk = ReadStruct<ChunkHeader>(reader);
+                        // TotalSize >= 12 and the payload has to be inside the file: a corrupt
+                        // TotalSize used to produce a negative Seek (bare IOException) or an
+                        // endless walk over a huge declared chunk count (audit §1.2).
                         if (chunk.TotalSize < SparseConstants.CHUNK_HEADER_SIZE)
-                            throw new InvalidDataException($"Invalid sparse chunk size ({chunk.TotalSize}) in {Path.GetFileName(largePath)}.");
-                        fs.Seek((long)chunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE, SeekOrigin.Current);
+                            throw new InvalidDataException(
+                                $"Sparse chunk {i} of {Path.GetFileName(largePath)} declares TotalSize={chunk.TotalSize} (< 12).");
+                        long payload = chunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE;
+                        if (fs.Position + payload > fs.Length)
+                            throw new InvalidDataException(
+                                $"Sparse chunk {i} of {Path.GetFileName(largePath)} runs past the end of the file.");
+                        largeChunks.Add(new SparseChunkFact(chunk.ChunkType, chunk.ChunkSize, chunk.TotalSize));
+                        fs.Seek(payload, SeekOrigin.Current);
                     }
+
+                    // M2 (§1.2): the declared block count must equal what the chunks describe.
+                    // A header that disagrees with its own chunks describes an image that cannot
+                    // exist, and this walk is the only place that has both facts.
+                    EnforceBlockSum(largePath, hLarge, largeChunks);
                 }
 
                 using (var src = new FileStream(largePath, FileMode.Open, FileAccess.Read))
@@ -97,11 +114,10 @@ namespace Kirin_Tool.Utils
                     hSmall = ReadStruct<SparseHeader>(reader);
                     if (hSmall.Magic != SparseConstants.SPARSE_HEADER_MAGIC) 
                         throw new Exception($"File {Path.GetFileName(smallPath)} is not a valid sparse image.");
+                    EnforceBlockSum(smallPath, hSmall, ReadChunkFacts(smallPath, hSmall));
 
                     var firstChunk = ReadStruct<ChunkHeader>(reader);
-                    if (firstChunk.TotalSize < SparseConstants.CHUNK_HEADER_SIZE)
-                        throw new InvalidDataException($"Invalid sparse chunk size ({firstChunk.TotalSize}) in {Path.GetFileName(smallPath)}.");
-                    newDataOffset = fs.Position + ((long)firstChunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE);
+                    newDataOffset = fs.Position + (firstChunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE);
                 }
 
                 using (var src = new FileStream(smallPath, FileMode.Open, FileAccess.Read))
@@ -131,6 +147,48 @@ namespace Kirin_Tool.Utils
             {
                 ArrayPool<byte>.Shared.Return(buffer);
             }
+        }
+
+        /// <summary>
+        /// Reads every chunk header of a sparse image (seek only — no payload is read) into the
+        /// facts the block accounting needs. Geometry errors are reported with the same wording the
+        /// merge loop uses, so a caller cannot get a weaker verdict from this pass.
+        /// </summary>
+        private static List<SparseChunkFact> ReadChunkFacts(string path, SparseHeader header)
+        {
+            string name = Path.GetFileName(path);
+            var facts = new List<SparseChunkFact>();
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read);
+            using var reader = new BinaryReader(fs);
+            fs.Seek(header.FileHeaderSize, SeekOrigin.Begin);
+            for (int i = 0; i < header.TotalChunks; i++)
+            {
+                var chunk = ReadStruct<ChunkHeader>(reader);
+                if (chunk.TotalSize < SparseConstants.CHUNK_HEADER_SIZE)
+                    throw new InvalidDataException(
+                        $"Sparse chunk {i} of {name} declares TotalSize={chunk.TotalSize} (< 12).");
+                long payload = chunk.TotalSize - SparseConstants.CHUNK_HEADER_SIZE;
+                if (fs.Position + payload > fs.Length)
+                    throw new InvalidDataException($"Sparse chunk {i} of {name} runs past the end of the file.");
+                facts.Add(new SparseChunkFact(chunk.ChunkType, chunk.ChunkSize, chunk.TotalSize));
+                fs.Seek(payload, SeekOrigin.Current);
+            }
+            return facts;
+        }
+
+        /// <summary>
+        /// M2 (audit 2026-11-15 round5 §1.2): `TotalBlocks` is a claim about the blocks the image
+        /// expands to. Nothing compared it with the chunks, so a header whose block count disagreed
+        /// with its own chunk list was merged and could be flashed. The verdict comes from
+        /// <see cref="SparseBlockSum"/> (`verified`/`failed`); a failed one refuses the input.
+        /// </summary>
+        private static void EnforceBlockSum(string path, SparseHeader header, List<SparseChunkFact> chunks)
+        {
+            SparseBlockSumVerdict verdict = SparseBlockSum.Evaluate(header.TotalBlocks, header.BlockSize, chunks);
+            if (verdict.Consistent) return;
+
+            throw new InvalidDataException(
+                $"Sparse header of {Path.GetFileName(path)}: block-sum verdict {verdict.Token} — {verdict.Reason}.");
         }
 
         private static T ReadStruct<T>(BinaryReader reader) where T : struct

@@ -1,7 +1,7 @@
 {
   "Utils/SuperMerger.cs": {
-    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed sparse chunk bounds and truncated-read guards; valid merge output bytes unchanged",
-    "sha256": "768d5c7a018a92030df0b24b58c1dae4fe73b7d1d11b1fd534f26c215a462e60"
+    "reference": "45440d47296ef4c250fc03730259dbeebb245ebc + reviewed sparse chunk bounds and truncated-read guards; valid merge output bytes unchanged + M2: the sparse chunk walk validates TotalSize against the file bounds, collects chunk facts and checks the declared block count against what the chunks describe (Services/Verdict/SparseBlockSum.cs); merging a well-formed image is byte-for-byte unchanged.",
+    "sha256": "b25c63aea83df1f6475d3671348752c84b3f0b1b9a67ed48b27991867b0e5c3c"
   },
   "Services/USBUpdate/XloaderPatcher.cs": {
     "reference": "45440d47296ef4c250fc03730259dbeebb245ebc",
