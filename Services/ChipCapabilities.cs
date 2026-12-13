@@ -8,6 +8,7 @@ public static class ChipCapabilities
     /// <summary>What the CPU dropdown reports while nothing is selected (the default state).</summary>
     public const string Unselected = "none";
     public const string UnsupportedNotice = "Unsupported for kirin 9000";
+    public const string SelectCpuNotice = "Please select a CPU model first.";
     public const string UnknownChipNotice = "Unknown chipset: no capability is granted";
 
     /// <summary>
