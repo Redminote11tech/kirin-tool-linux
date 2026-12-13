@@ -129,6 +129,16 @@ Check(!owner.FindControl<Border>("Kirin9000Notice")!.IsVisible,"switching back c
   bool threwBadChunk=false;
   try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(badChunk,badChunk,mOut)).GetAwaiter().GetResult();}catch(InvalidDataException){threwBadChunk=true;}
   Check(threwBadChunk,"SuperMerger rejects chunk.TotalSize < CHUNK_HEADER_SIZE");
+  // M2: the chunk walk is the only place that holds both the declared block count and the chunks
+  string badSum=Path.Combine(regDir,"badsum.img"), shortChunk=Path.Combine(regDir,"shortchunk.img");
+  using(var bw=new BinaryWriter(File.Create(badSum))){bw.Write(0xed26ff3au);bw.Write((ushort)1);bw.Write((ushort)0);bw.Write((ushort)28);bw.Write((ushort)12);bw.Write(4096u);bw.Write(2u);bw.Write(1u);bw.Write(0u);bw.Write((ushort)0xCAC1);bw.Write((ushort)0);bw.Write(1u);bw.Write(4108u);bw.Write(new byte[4096]);}
+  string sumRejection="";
+  try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(badSum,badSum,mOut)).GetAwaiter().GetResult();}catch(InvalidDataException ex){sumRejection=ex.Message;}
+  Check(sumRejection.Contains("TotalBlocks"),"SuperMerger rejects a declared block count the chunks do not account for: "+sumRejection);
+  using(var bw=new BinaryWriter(File.Create(shortChunk))){bw.Write(0xed26ff3au);bw.Write((ushort)1);bw.Write((ushort)0);bw.Write((ushort)28);bw.Write((ushort)12);bw.Write(4096u);bw.Write(1u);bw.Write(1u);bw.Write(0u);bw.Write((ushort)0xCAC1);bw.Write((ushort)0);bw.Write(1u);bw.Write(4108u);}
+  bool threwPastEnd=false;
+  try{Task.Run(()=>Kirin_Tool.Utils.SuperMerger.MergeSuperImages(shortChunk,shortChunk,mOut)).GetAwaiter().GetResult();}catch(InvalidDataException){threwPastEnd=true;}
+  Check(threwPastEnd,"SuperMerger rejects a chunk whose payload runs past the end of the file");
   // #3: ProcessDialogUapp CloseButton still closes even if RequestClose throws ObjectDisposedException
   var cts=new CancellationTokenSource();
   var dlg=new Kirin_Tool.UI.ProcessDialogUapp(new List<PartitionInfo>{new(){Name="BOOT"}},cts);
