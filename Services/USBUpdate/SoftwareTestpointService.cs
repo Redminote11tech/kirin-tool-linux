@@ -43,10 +43,11 @@ namespace Kirin_Tool.Services.USBUpdate
 
         public async Task EnterSoftwareTestpoint(string updateAppPath)
         {
-            if (Directory.Exists(_dloadDirectory))
-            {
-                try { Directory.Delete(_dloadDirectory, true); } catch { }
-            }
+            // D-14: the recursive delete now needs the sentinel to recognise the directory as this
+            // workflow's own scratch space (empty, or only files we wrote plus a workflow marker).
+            // A refusal deletes nothing and is logged; the extraction below then uses the directory
+            // as it is, so behaviour after a refusal matches the old "delete failed" path.
+            CleanScratchDirectory();
             Directory.CreateDirectory(_dloadDirectory);
 
             var extractor = new USBUpdateApp(_log, _dloadDirectory);
@@ -118,10 +119,8 @@ namespace Kirin_Tool.Services.USBUpdate
 
         public async Task ExitSoftwareTestpoint(string updateAppPath)
         {
-            if (Directory.Exists(_dloadDirectory))
-            {
-                try { Directory.Delete(_dloadDirectory, true); } catch { }
-            }
+            // D-14: same sentinel-gated cleanup as EnterSoftwareTestpoint.
+            CleanScratchDirectory();
             Directory.CreateDirectory(_dloadDirectory);
 
             var extractor = new USBUpdateApp(_log, _dloadDirectory);
@@ -156,5 +155,13 @@ namespace Kirin_Tool.Services.USBUpdate
             }
             return exact;
         }
+
+        /// <summary>
+        /// Remove the scratch directory only when <see cref="DloadSentinel"/> recognises it (D-14).
+        /// The listing and a failed/refused delete are recorded by the cleaner, so a refusal is
+        /// evidence instead of a silent no-op.
+        /// </summary>
+        private void CleanScratchDirectory() =>
+            DloadDirectoryCleaner.Clean(_dloadDirectory, _log);
     }
 }

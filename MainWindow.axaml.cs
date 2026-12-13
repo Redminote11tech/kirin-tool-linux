@@ -147,16 +147,22 @@ namespace Kirin_Tool
             _oemInfoService = new OemInfoService(_fastbootClient);
             _fastbootFlasherService = new FastbootFlasherService(_xmlFastbootClient);
 
-            string dloadDir = ResolveWritableDloadDirectory();
+            // The scratch directory used to be the cwd-relative literal "dload", so the workflow
+            // recursively deleted whatever folder the user happened to run the GUI from. It is now
+            // a fresh random name under the temp dir, 0700, owned by this process (the same kind of
+            // directory the CLI builds). The recursive delete additionally has to pass
+            // DloadSentinel (see Services/USBUpdate/DloadSentinel.cs).
+            string dloadDirectory = Kirin_Tool.Utils.PrivateWorkDirectory.Create("kirin-tool-dload");
+
             _usbUpdateFlasherService = new USBUpdateFlasherService(
                 msg => ProcessRunner.WriteDiagnostic("USB Update", msg),
-                dloadDir,
+                dloadDirectory,
                 async (title, message) => await ShowGlobalInteractionPromptAsync($"{title}: {message}", _activeUsbUpdateDialog)
             );
 
             _swTpService = new SoftwareTestpointService(
                 msg => ProcessRunner.WriteDiagnostic("Software Testpoint", msg),
-                dloadDir,
+                dloadDirectory,
                 _fastbootClient,
                 async (title, message) => await ShowGlobalInteractionPromptAsync($"{title}: {message}")
             );
@@ -217,28 +223,6 @@ namespace Kirin_Tool
         }
 
         private Window? _activeUsbUpdateDialog;
-
-        private static string ResolveWritableDloadDirectory()
-        {
-            string local = Path.GetFullPath("dload");
-            try
-            {
-                string parent = Path.GetDirectoryName(local) ?? Environment.CurrentDirectory;
-                string probe = Path.Combine(parent, $".kirintool_write_probe_{Guid.NewGuid():N}");
-                using (File.Create(probe)) { }
-                File.Delete(probe);
-                return "dload";
-            }
-            catch
-            {
-                string xdgState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-                if (string.IsNullOrWhiteSpace(xdgState))
-                {
-                    xdgState = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
-                }
-                return Path.Combine(xdgState, "Kirin-Tool", "dload");
-            }
-        }
 
         private void RefreshAllPartitionSelections()
         {

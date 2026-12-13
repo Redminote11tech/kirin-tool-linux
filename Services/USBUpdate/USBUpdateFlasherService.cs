@@ -51,10 +51,9 @@ namespace Kirin_Tool.Services.USBUpdate
 
         public async Task FlashPartitions(IEnumerable<(string FilePath, string Label, List<string> SelectedPartitions)> filesData, CancellationToken cancellationToken = default)
         {
-            if (Directory.Exists(_dloadDirectory))
-            {
-                try { Directory.Delete(_dloadDirectory, true); } catch { }
-            }
+            // D-14: sentinel-gated cleanup (same rule as SoftwareTestpointService): only a directory
+            // this workflow created (or an empty one) is deleted recursively.
+            DloadDirectoryCleaner.Clean(_dloadDirectory, _log);
             Directory.CreateDirectory(_dloadDirectory);
 
             var sw = Stopwatch.StartNew();
